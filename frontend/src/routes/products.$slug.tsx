@@ -28,7 +28,8 @@ interface Product {
   description: string | null;
   catalogNumber: string | null;
   casNumber: string | null;
-  category: string | null;
+  category: { id: string; name: string; slug: string } | null;
+  categoryName?: string | null;
   packSize: string | null;
   price: number;
   currency: string;
@@ -68,6 +69,8 @@ function ProductDetail() {
     queryKey: ["product", slug],
     queryFn: () => fetchProduct(slug),
   });
+
+  const categoryLabel = product?.category?.name ?? product?.categoryName ?? null;
 
   const handleAddToCart = () => {
     if (!product) return;
@@ -133,11 +136,11 @@ function ProductDetail() {
           <Link to="/" className="transition-colors hover:text-foreground">Home</Link>
           <span>/</span>
           <Link to="/products" search={{ q: undefined }} className="transition-colors hover:text-foreground">Products</Link>
-          {product.category && (
+          {categoryLabel && (
             <>
               <span>/</span>
-              <Link to="/products" search={{ q: product.category }} className="transition-colors hover:text-foreground">
-                {product.category}
+              <Link to="/products" search={{ q: categoryLabel }} className="transition-colors hover:text-foreground">
+                {categoryLabel}
               </Link>
             </>
           )}
@@ -182,8 +185,8 @@ function ProductDetail() {
               {product.catalogNumber && (
                 <InfoBadge icon={Tag} label="Cat#" value={product.catalogNumber} />
               )}
-              {product.category && (
-                <InfoBadge icon={Layers} label="Category" value={product.category} />
+              {categoryLabel && (
+                <InfoBadge icon={Layers} label="Category" value={categoryLabel} />
               )}
               {product.packSize && (
                 <InfoBadge icon={Package} label="Pack Size" value={product.packSize} />

@@ -161,7 +161,7 @@ async function importProducts(brandMap: Map<string, string>) {
           description: p.short_description || null,
           catalogNumber: p.catalog_number || null,
           casNumber: p.cas_number || null,
-          category: p.category || null,
+          categoryName: p.category || null,
           packSize: p.pack_size || null,
           price: amount,
           currency,

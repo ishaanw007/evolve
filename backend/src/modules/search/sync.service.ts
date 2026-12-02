@@ -56,14 +56,20 @@ function isConnectionError(error: unknown): boolean {
  * - brand.name → joined via relation, empty string if no brand
  */
 export function mapProductToDocument(
-  product: Record<string, unknown> & { brand?: { name: string } | null }
+  product: Record<string, unknown> & {
+    brand?: { name: string } | null
+    category?: { name: string } | null
+  }
 ): ProductDocument {
   return {
     id: product.id as string,
     name: product.name as string,
     slug: (product.slug as string | null) ?? "",
     description: (product.description as string | null) ?? "",
-    category: (product.category as string | null) ?? "",
+    category:
+      product.category?.name ??
+      (product.categoryName as string | null) ??
+      "",
     brand_name: product.brand?.name ?? "",
     cas_number: (product.casNumber as string | null) ?? "",
     catalog_number: (product.catalogNumber as string | null) ?? "",
@@ -130,7 +136,7 @@ async function withRetry(
 export async function indexProduct(productId: string): Promise<void> {
   const product = await prisma.product.findUnique({
     where: { id: productId },
-    include: { brand: true },
+    include: { brand: true, category: true },
   })
 
   if (!product) {
@@ -161,7 +167,7 @@ export async function indexProduct(productId: string): Promise<void> {
 export async function updateProduct(productId: string): Promise<void> {
   const product = await prisma.product.findUnique({
     where: { id: productId },
-    include: { brand: true },
+    include: { brand: true, category: true },
   })
 
   if (!product) {
@@ -256,7 +262,7 @@ export async function fullReindex(): Promise<void> {
   while (true) {
     const products = await prisma.product.findMany({
       where: { isActive: true },
-      include: { brand: true },
+      include: { brand: true, category: true },
       skip,
       take: BATCH_SIZE,
       orderBy: { createdAt: "asc" },

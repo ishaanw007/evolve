@@ -11,18 +11,24 @@ export async function createQuote(req: Request, res: Response) {
   res.status(201).json(order)
 }
 
+export async function createFromQuotation(req: Request, res: Response) {
+  const result = await ordersService.createFromQuotation(req.params.quotationId, req.body)
+  res.status(201).json(result)
+}
+
 export async function listMine(req: Request, res: Response) {
   const orders = await ordersService.listByUser(req.user!.id)
   res.json(orders)
 }
 
-export async function listAll(req: Request, res: Response) {
+export async function listAll(_req: Request, res: Response) {
   const orders = await ordersService.listAll()
   res.json(orders)
 }
 
 export async function getById(req: Request, res: Response) {
-  const order = await ordersService.getById(req.params.id, req.user!.id)
+  const isAdmin = req.user!.role === "admin"
+  const order = await ordersService.getById(req.params.id, req.user!.id, isAdmin)
   res.json(order)
 }
 

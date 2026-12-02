@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import logoImg from "@/assets/logo-transparent.png";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3000";
+const API_URL = import.meta.env["VITE_API_URL"] ?? "http://localhost:3000";
 
 export const Route = createFileRoute("/auth/reset-password")({
   component: ResetPasswordPage,
@@ -108,7 +108,7 @@ function ResetPasswordPage() {
             <img
               src={logoImg}
               alt="Evolve"
-              className="mx-auto h-12 w-12 rounded-xl object-cover shadow-sm"
+              className="mx-auto h-12"
             />
             <h1 className="mt-5 text-xl font-bold tracking-tight text-foreground">
               Set new password

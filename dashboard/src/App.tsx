@@ -6,6 +6,8 @@ import Login from "@/pages/Login"
 import HomePage from "@/pages/HomePage"
 import OrdersPage from "@/pages/OrdersPage"
 import ProductsPage from "@/pages/ProductsPage"
+import CategoriesPage from "@/pages/CategoriesPage"
+import BrandsPage from "@/pages/BrandsPage"
 import QuotationsPage from "@/pages/QuotationsPage"
 import BillsPage from "@/pages/BillsPage"
 import UsersPage from "@/pages/UsersPage"
@@ -27,6 +29,8 @@ function App() {
             <Route index element={<HomePage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="products" element={<ProductsPage />} />
+            <Route path="categories" element={<CategoriesPage />} />
+            <Route path="brands" element={<BrandsPage />} />
             <Route path="quotations" element={<QuotationsPage />} />
             <Route path="bills" element={<BillsPage />} />
             <Route path="users" element={<UsersPage />} />

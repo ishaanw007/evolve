@@ -8,6 +8,11 @@ import productsRoutes from "./modules/products/products.routes.js"
 import ordersRoutes from "./modules/orders/orders.routes.js"
 import searchRoutes from "./modules/search/search.routes.js"
 import cartRoutes from "./modules/cart/cart.routes.js"
+import brandsRoutes from "./modules/brands/brands.routes.js"
+import categoriesRoutes from "./modules/categories/categories.routes.js"
+import usersRoutes from "./modules/users/users.routes.js"
+import quotationsRoutes from "./modules/quotations/quotations.routes.js"
+import billsRoutes from "./modules/bills/bills.routes.js"
 import { ensureCollection } from "./modules/search/typesense.client.js"
 
 const app = express()
@@ -41,6 +46,11 @@ app.use("/products", productsRoutes)
 app.use("/orders", ordersRoutes)
 app.use("/search", searchRoutes)
 app.use("/cart", cartRoutes)
+app.use("/brands", brandsRoutes)
+app.use("/categories", categoriesRoutes)
+app.use("/users", usersRoutes)
+app.use("/quotations", quotationsRoutes)
+app.use("/bills", billsRoutes)
 
 // Initialize Typesense collection (non-blocking)
 ensureCollection().catch((err) =>

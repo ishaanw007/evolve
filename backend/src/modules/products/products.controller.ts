@@ -1,9 +1,26 @@
 import type { Request, Response } from "express"
+import jwt from "jsonwebtoken"
+import { env } from "../../config/env.js"
 import * as productsService from "./products.service.js"
 import { queryProductsSchema } from "./products.validation.js"
 
+// The list route is public, so only honour includeInactive for a valid admin token.
+function isAdminRequest(req: Request): boolean {
+  const header = req.headers.authorization
+  if (!header?.startsWith("Bearer ")) return false
+  try {
+    const payload = jwt.verify(header.slice(7), env.JWT_SECRET) as { role?: string }
+    return payload.role === "admin"
+  } catch {
+    return false
+  }
+}
+
 export async function list(req: Request, res: Response) {
   const query = queryProductsSchema.parse(req.query)
+  if (query.includeInactive && !isAdminRequest(req)) {
+    query.includeInactive = false
+  }
   const result = await productsService.list(query)
   res.json(result)
 }

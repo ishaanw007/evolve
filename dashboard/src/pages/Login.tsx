@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import logoImg from "@/assets/logo-transparent.png"
 
 export default function Login() {
   const navigate = useNavigate()
@@ -41,6 +42,11 @@ export default function Login() {
     <div className="flex min-h-svh items-center justify-center bg-background p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
+          <img
+            src={logoImg}
+            alt="Evolve"
+            className="mx-auto mb-2 h-12 w-auto object-contain"
+          />
           <CardTitle className="text-2xl">Login</CardTitle>
           <CardDescription>
             Enter your credentials to access the dashboard

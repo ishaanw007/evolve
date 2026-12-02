@@ -29,7 +29,7 @@ function CartPage() {
   const navigate = useNavigate();
 
   const [submitting, setSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedQuoteNumber, setSubmittedQuoteNumber] = useState<string | null>(null);
 
   const handleRequestQuote = async () => {
     // Not logged in — send to login and come back to the cart.
@@ -41,7 +41,7 @@ function CartPage() {
     setSubmitting(true);
     try {
       const token = localStorage.getItem("token");
-      const res = await fetch(`${API_URL}/orders/quote`, {
+      const res = await fetch(`${API_URL}/quotations`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -64,8 +64,9 @@ function CartPage() {
         return;
       }
 
+      const created = (await res.json().catch(() => null)) as { quoteNumber?: string } | null;
       clearCart();
-      setSubmitted(true);
+      setSubmittedQuoteNumber(created?.quoteNumber ?? "submitted");
     } catch {
       toast.error("Network error. Please check your connection and try again.");
     } finally {
@@ -74,7 +75,7 @@ function CartPage() {
   };
 
   // Success confirmation
-  if (submitted) {
+  if (submittedQuoteNumber) {
     return (
       <div className="mx-auto flex min-h-[60vh] max-w-7xl flex-col items-center justify-center px-4 py-16 text-center">
         <div className="grid h-20 w-20 place-items-center rounded-full bg-green-500/10">
@@ -83,16 +84,21 @@ function CartPage() {
         <h1 className="mt-6 text-2xl font-bold tracking-tight text-foreground">
           Quote request submitted
         </h1>
+        {submittedQuoteNumber !== "submitted" && (
+          <p className="mt-2 font-mono text-sm font-medium text-primary">
+            {submittedQuoteNumber}
+          </p>
+        )}
         <p className="mt-2 max-w-md text-sm text-muted-foreground">
-          Thanks! Our team will review your list and get back to you with pricing,
-          availability and lead time within one business day.
+          Thanks! Our team will review your list, prepare pricing, and email your formal
+          quotation. You can also view and download it anytime under My Orders.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Button asChild className="rounded-full px-6">
-            <Link to="/products" search={{ q: undefined }}>Browse more products</Link>
+            <Link to="/orders">View My Quotations</Link>
           </Button>
           <Button asChild variant="outline" className="rounded-full px-6">
-            <Link to="/">Back to home</Link>
+            <Link to="/products" search={{ q: undefined }}>Browse more products</Link>
           </Button>
         </div>
       </div>

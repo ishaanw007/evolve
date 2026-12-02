@@ -9,8 +9,8 @@ import logoImg from "@/assets/logo-transparent.png";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>) => ({
-    error: (search.error as string) || undefined,
-    returnTo: (search.returnTo as string) || undefined,
+    error: (search["error"] as string) || undefined,
+    returnTo: (search["returnTo"] as string) || undefined,
   }),
   component: LoginPage,
 });

@@ -18,12 +18,37 @@ function slugify(text: string): string {
     .replace(/(^-|-$)/g, "")
 }
 
+async function assertBrand(brandId: string) {
+  const brand = await prisma.brand.findUnique({ where: { id: brandId } })
+  if (!brand) throw new AppError(400, "Brand not found")
+  return brand
+}
+
+async function assertCategory(categoryId: string) {
+  const category = await prisma.category.findUnique({ where: { id: categoryId } })
+  if (!category) throw new AppError(400, "Category not found")
+  return category
+}
+
 export async function list(query: QueryProductsInput) {
-  const { page, limit, search, category, brand, minPrice, maxPrice, sort, order } = query
+  const {
+    page,
+    limit,
+    search,
+    category,
+    brand,
+    categoryId,
+    brandId,
+    minPrice,
+    maxPrice,
+    sort,
+    order,
+    includeInactive,
+  } = query
   const skip = (page - 1) * limit
 
   const where = {
-    isActive: true,
+    ...(includeInactive ? {} : { isActive: true }),
     ...(search && {
       OR: [
         { name: { contains: search, mode: "insensitive" as const } },
@@ -31,7 +56,9 @@ export async function list(query: QueryProductsInput) {
         { casNumber: { contains: search, mode: "insensitive" as const } },
       ],
     }),
-    ...(category && { category }),
+    ...(categoryId && { categoryId }),
+    ...(category && { category: { name: category } }),
+    ...(brandId && { brandId }),
     ...(brand && { brand: { name: brand } }),
     ...((minPrice !== undefined || maxPrice !== undefined) && {
       price: {
@@ -47,6 +74,7 @@ export async function list(query: QueryProductsInput) {
       skip,
       take: limit,
       orderBy: { [sort]: order },
+      include: { brand: true, category: true },
     }),
     prisma.product.count({ where }),
   ])
@@ -63,7 +91,10 @@ export async function list(query: QueryProductsInput) {
 }
 
 export async function getBySlug(slug: string) {
-  const product = await prisma.product.findUnique({ where: { slug }, include: { brand: true } })
+  const product = await prisma.product.findUnique({
+    where: { slug },
+    include: { brand: true, category: true },
+  })
 
   if (!product) {
     throw new AppError(404, "Product not found")
@@ -90,14 +121,17 @@ export async function create(input: CreateProductInput) {
     throw new AppError(409, "A product with this name already exists")
   }
 
-  const { brand: brandName, ...productData } = input
+  await assertBrand(input.brandId)
+  const category = await assertCategory(input.categoryId)
+
   const product = await prisma.product.create({
     data: {
-      ...productData,
+      ...input,
       slug,
-      ...(brandName && { brand: { connect: { name: brandName } } }),
+      // keep legacy text column in sync
+      categoryName: category.name,
     },
-    include: { brand: true },
+    include: { brand: true, category: true },
   })
 
   indexProduct(product.id).catch(() => {})
@@ -108,26 +142,27 @@ export async function create(input: CreateProductInput) {
 export async function update(id: string, input: UpdateProductInput) {
   await getById(id)
 
-  const { brand: brandName, ...restInput } = input
-  const data: Record<string, unknown> = { ...restInput }
+  const data: Record<string, unknown> = { ...input }
   if (input.name) {
     data.slug = slugify(input.name)
   }
-  if (brandName !== undefined) {
-    data.brand = { connect: { name: brandName } }
+  if (input.brandId) {
+    await assertBrand(input.brandId)
+  }
+  if (input.categoryId) {
+    const category = await assertCategory(input.categoryId)
+    data.categoryName = category.name
   }
 
   const product = await prisma.product.update({
     where: { id },
     data,
-    include: { brand: true },
+    include: { brand: true, category: true },
   })
 
-  if ((input as Record<string, unknown>).isActive === false) {
-    // Soft-delete via update
+  if (input.isActive === false) {
     syncRemoveProduct(id).catch(() => {})
-  } else if ((input as Record<string, unknown>).isActive === true) {
-    // Reactivation
+  } else if (input.isActive === true) {
     indexProduct(product.id).catch(() => {})
   } else {
     syncUpdateProduct(product.id).catch(() => {})

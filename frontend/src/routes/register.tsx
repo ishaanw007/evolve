@@ -136,7 +136,7 @@ function RegisterPage() {
             <img
               src={logoImg}
               alt="Evolve"
-              className="mx-auto h-12 w-12 rounded-xl object-cover shadow-sm"
+              className="mx-auto h-12"
             />
             <h1 className="mt-5 text-xl font-bold tracking-tight text-foreground">
               Create your account

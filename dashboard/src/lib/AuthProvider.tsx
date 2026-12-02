@@ -1,17 +1,11 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
-import { getToken, logout as apiLogout } from "@/lib/api"
-
-interface User {
-  id: string
-  email: string
-  name?: string
-}
+import { getToken, logout as apiLogout, type AuthUser } from "@/lib/api"
 
 interface AuthContextType {
-  user: User | null
+  user: AuthUser | null
   token: string | null
   loading: boolean
-  setUser: (user: User | null, token?: string) => void
+  setUser: (user: AuthUser | null, token?: string) => void
   logout: () => void
 }
 
@@ -28,18 +22,32 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUserState] = useState<User | null>(null)
+  const [user, setUserState] = useState<AuthUser | null>(null)
   const [token, setToken] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const stored = getToken()
     if (stored) {
-      // Decode JWT payload to get user info (no verification — backend validates)
       try {
-        const payload = JSON.parse(atob(stored.split(".")[1]))
-        setUserState({ id: payload.id ?? payload.sub, email: payload.email, name: payload.name })
-        setToken(stored)
+        const payload = JSON.parse(atob(stored.split(".")[1])) as {
+          id?: string
+          sub?: string
+          email?: string
+          name?: string
+          role?: "user" | "admin"
+        }
+        if (payload.role && payload.role !== "admin") {
+          apiLogout()
+        } else {
+          setUserState({
+            id: payload.id ?? payload.sub ?? "",
+            email: payload.email ?? "",
+            name: payload.name,
+            role: payload.role,
+          })
+          setToken(stored)
+        }
       } catch {
         apiLogout()
       }
@@ -47,8 +55,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false)
   }, [])
 
-  function setUser(user: User | null, newToken?: string) {
-    setUserState(user)
+  function setUser(next: AuthUser | null, newToken?: string) {
+    setUserState(next)
     if (newToken) setToken(newToken)
   }
 

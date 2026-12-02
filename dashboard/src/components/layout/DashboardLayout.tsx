@@ -1,39 +1,64 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Outlet, useNavigate } from "react-router-dom"
-import { Menu, X, LogOut } from "lucide-react"
+import { Menu, PanelLeftClose, LogOut } from "lucide-react"
 import { AppSidebar } from "@/components/layout/AppSidebar"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/lib/AuthProvider"
+import { cn } from "@/lib/utils"
+
+const SIDEBAR_KEY = "evolve-admin-sidebar-open"
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (typeof window === "undefined") return true
+    const stored = localStorage.getItem(SIDEBAR_KEY)
+    if (stored != null) return stored === "true"
+    return window.matchMedia("(min-width: 1024px)").matches
+  })
+
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_KEY, String(sidebarOpen))
+  }, [sidebarOpen])
 
   function handleLogout() {
     logout()
     navigate("/login")
   }
 
+  function closeSidebar() {
+    setSidebarOpen(false)
+  }
+
+  function toggleSidebar() {
+    setSidebarOpen((v) => !v)
+  }
+
   return (
     <div className="flex min-h-svh bg-background">
-      <div className="hidden lg:sticky lg:top-0 lg:flex lg:h-svh lg:shrink-0">
+      <div
+        className={cn(
+          "sticky top-0 hidden h-svh shrink-0 overflow-hidden transition-[width] duration-200 ease-out lg:block",
+          sidebarOpen ? "w-64" : "w-0",
+        )}
+      >
         <AppSidebar />
       </div>
 
-      {mobileOpen && (
+      {sidebarOpen ? (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
             className="absolute inset-0 bg-black/40"
             aria-label="Close menu"
-            onClick={() => setMobileOpen(false)}
+            onClick={closeSidebar}
           />
           <div className="absolute inset-y-0 left-0 shadow-xl">
-            <AppSidebar onNavigate={() => setMobileOpen(false)} />
+            <AppSidebar onNavigate={closeSidebar} />
           </div>
         </div>
-      )}
+      ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-border/80 bg-background/85 px-4 backdrop-blur-md sm:px-6">
@@ -41,15 +66,24 @@ export default function DashboardLayout() {
             <Button
               variant="ghost"
               size="icon"
-              className="lg:hidden"
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-label="Toggle menu"
+              onClick={toggleSidebar}
+              aria-label={sidebarOpen ? "Close sidebar" : "Open sidebar"}
+              aria-expanded={sidebarOpen}
             >
-              {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+              {sidebarOpen ? (
+                <PanelLeftClose className="size-5" />
+              ) : (
+                <Menu className="size-5" />
+              )}
             </Button>
-            <div className="lg:hidden">
-              <p className="text-sm font-semibold tracking-tight text-foreground">Evolve Admin</p>
-            </div>
+            <p
+              className={cn(
+                "text-sm font-semibold tracking-tight text-foreground",
+                sidebarOpen && "lg:hidden",
+              )}
+            >
+              Evolve Admin
+            </p>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">

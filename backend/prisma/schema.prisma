@@ -20,6 +20,13 @@ enum OrderStatus {
   cancelled
 }
 
+enum QuotationStatus {
+  requested
+  quoted
+  converted
+  cancelled
+}
+
 model User {
   id           String   @id @default(uuid())
   email        String   @unique
@@ -29,8 +36,10 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  orders Order[]
-  cart   Cart?
+  orders     Order[]
+  quotations Quotation[]
+  bills      Bill[]
+  cart       Cart?
 
   @@map("users")
 }
@@ -57,6 +66,21 @@ model Brand {
   @@map("brands")
 }
 
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  products Product[]
+
+  @@index([slug])
+  @@map("categories")
+}
+
 model Product {
   id               String   @id @default(uuid())
   name             String
@@ -64,7 +88,8 @@ model Product {
   description      String?
   catalogNumber    String?  @map("catalog_number")
   casNumber        String?  @map("cas_number")
-  category         String?
+  /// Legacy free-text category; prefer `categoryId` / `category` relation.
+  categoryName     String?  @map("category")
   packSize         String?  @map("pack_size")
   price            Decimal  @default(0) @db.Decimal(10, 2)
   currency         String   @default("INR")
@@ -77,13 +102,17 @@ model Product {
   createdAt        DateTime @default(now()) @map("created_at")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
-  brandId String? @map("brand_id")
-  brand   Brand?  @relation(fields: [brandId], references: [id])
+  brandId    String?   @map("brand_id")
+  brand      Brand?    @relation(fields: [brandId], references: [id])
+  categoryId String?   @map("category_id")
+  category   Category? @relation(fields: [categoryId], references: [id])
 
-  orderItems OrderItem[]
-  cartItems  CartItem[]
+  orderItems     OrderItem[]
+  quotationItems QuotationItem[]
+  cartItems      CartItem[]
 
-  @@index([category])
+  @@index([categoryName])
+  @@index([categoryId])
   @@index([brandId])
   @@index([casNumber])
   @@index([catalogNumber])
@@ -121,17 +150,58 @@ model CartItem {
   @@map("cart_items")
 }
 
+model Quotation {
+  id          String          @id @default(uuid())
+  quoteNumber String          @unique @map("quote_number")
+  userId      String          @map("user_id")
+  email       String
+  status      QuotationStatus @default(requested)
+  total       Decimal         @default(0) @db.Decimal(12, 2)
+  notes       String?
+  sentAt      DateTime?       @map("sent_at")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  user  User            @relation(fields: [userId], references: [id])
+  items QuotationItem[]
+  order Order?
+
+  @@index([userId])
+  @@index([status])
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id          String   @id @default(uuid())
+  quotationId String   @map("quotation_id")
+  productId   String   @map("product_id")
+  quantity    Int
+  unitPrice   Decimal? @map("unit_price") @db.Decimal(10, 2)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id])
+
+  @@index([quotationId])
+  @@map("quotation_items")
+}
+
 model Order {
   id              String      @id @default(uuid())
+  orderNumber     String?     @unique @map("order_number")
   userId          String      @map("user_id")
+  quotationId     String?     @unique @map("quotation_id")
   status          OrderStatus @default(pending)
   total           Decimal     @default(0) @db.Decimal(12, 2)
   shippingAddress Json?       @map("shipping_address")
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
-  user  User        @relation(fields: [userId], references: [id])
-  items OrderItem[]
+  user      User        @relation(fields: [userId], references: [id])
+  quotation Quotation?  @relation(fields: [quotationId], references: [id])
+  items     OrderItem[]
+  bill      Bill?
 
   @@index([userId])
   @@map("orders")
@@ -150,4 +220,22 @@ model OrderItem {
 
   @@index([orderId])
   @@map("order_items")
+}
+
+model Bill {
+  id         String    @id @default(uuid())
+  billNumber String    @unique @map("bill_number")
+  orderId    String    @unique @map("order_id")
+  userId     String    @map("user_id")
+  email      String
+  amount     Decimal   @db.Decimal(12, 2)
+  sentAt     DateTime? @map("sent_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("bills")
 }
