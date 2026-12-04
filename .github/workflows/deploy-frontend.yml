@@ -48,14 +48,15 @@ jobs:
       - name: Build and Push
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: |
           docker buildx build \
             --platform "${{ env.DOCKER_PLATFORM }}" \
-            --build-arg "VITE_API_URL=https://api.evolvelifesciences.in" \
+            --build-arg "VITE_API_URL=${VITE_API_URL}" \
             -t "${IMAGE}:${{ env.IMAGE_TAG }}" \
             -t "${IMAGE}:frontend-${{ github.sha }}" \
             --push \
-            ./dashboard
+            ./frontend
 
       - name: Force ECS Redeployment
         run: |
