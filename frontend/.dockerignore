@@ -1,0 +1,14 @@
+node_modules
+.output
+.wrangler
+.tanstack
+dist
+.git
+.env
+.env.*
+!.env.example
+*.md
+.DS_Store
+coverage
+eslint.config.*
+.prettier*

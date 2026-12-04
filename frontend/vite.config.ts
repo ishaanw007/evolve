@@ -12,4 +12,8 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  // AWS / Node hosts (App Runner, ECS, Lightsail, EC2) — not Cloudflare Wrangler
+  nitro: {
+    preset: "node-server",
+  },
 });
