@@ -1,64 +1,85 @@
 
-name: Deploy Dashboard
+name: Deploy Dashboard to AWS
 
 on:
   workflow_dispatch:
-
-env:
-  AWS_REGION: ap-southeast-2
-  S3_BUCKET: evolve-dashboard-203814182091
+    inputs:
+      confirm_deployment:
+        description: "Confirm production deployment"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
+  id-token: write
   contents: read
+
+concurrency:
+  group: dashboard-production-deployment
+  cancel-in-progress: false
 
 jobs:
   deploy:
     name: Build and Deploy Dashboard
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: dashboard
+    if: ${{ inputs.confirm_deployment == true }}
 
     steps:
-      - name: Checkout Selected Branch
+      # 1. Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
 
-      - name: Setup Node
+      # 2. Setup Node.js
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: 20
           cache: npm
-          cache-dependency-path: dashboard/package-lock.json
 
-      - name: Install Dependencies
+      # 3. Install dependencies
+      - name: Install dependencies
         run: npm ci
 
-      - name: Build Dashboard
+      # 4. Build production application
+      - name: Build dashboard
+        run: npm run build
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-        run: |
-          if [ -z "$VITE_API_URL" ]; then
-            echo "VITE_API_URL repository variable is missing"
-            exit 1
-          fi
-          npm run build
 
-      - name: Configure AWS Credentials
+      # 5. Configure AWS credentials using OIDC
+      - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
 
-      - name: Sync Dashboard to S3
+      # 6. Upload build to S3
+      - name: Deploy files to S3
         run: |
-          aws s3 sync dist/ "s3://${{ env.S3_BUCKET }}/" \
+          aws s3 sync dist/ s3://${{ secrets.S3_BUCKET }}/ \
             --delete \
-            --exclude "assets/*" \
-            --cache-control "no-cache"
+            --region ap-south-1 \
+            --exclude "index.html"
 
-          aws s3 sync dist/assets/ "s3://${{ env.S3_BUCKET }}/assets/" \
-            --cache-control "public,max-age=31536000,immutable"
+      # 7. Upload index.html with no-cache policy
+      - name: Upload index.html
+        run: |
+          aws s3 cp dist/index.html \
+            s3://${{ secrets.S3_BUCKET }}/index.html \
+            --content-type "text/html" \
+            --cache-control "no-cache, no-store, must-revalidate" \
+            --region ap-south-1
+
+      # 8. Invalidate CloudFront cache
+      - name: Invalidate CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths "/*"
+
+      # 9. Deployment summary
+      - name: Deployment successful
+        run: |
+          echo "Dashboard deployed successfully!"
+          echo "URL: https://admin.evolvelifesciences.in"
