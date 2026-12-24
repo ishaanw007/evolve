@@ -1,17 +1,13 @@
-
-name: Deploy Dashboard to AWS
+name: Deploy Dashboard
 
 on:
   workflow_dispatch:
-    inputs:
-      confirm_deployment:
-        description: "Confirm production deployment"
-        required: true
-        type: boolean
-        default: false
+
+env:
+  AWS_REGION: ap-south-1
+  S3_BUCKET: evolve-dashboard-144170647832
 
 permissions:
-  id-token: write
   contents: read
 
 concurrency:
@@ -20,66 +16,52 @@ concurrency:
 
 jobs:
   deploy:
-    name: Build and Deploy Dashboard
     runs-on: ubuntu-latest
-
-    if: ${{ inputs.confirm_deployment == true }}
+    defaults:
+      run:
+        working-directory: dashboard
 
     steps:
-      # 1. Checkout code
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      # 2. Setup Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
+          cache-dependency-path: dashboard/package-lock.json
 
-      # 3. Install dependencies
       - name: Install dependencies
         run: npm ci
 
-      # 4. Build production application
       - name: Build dashboard
         run: npm run build
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
 
-      # 5. Configure AWS credentials using OIDC
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ap-south-1
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
 
-      # 6. Upload build to S3
-      - name: Deploy files to S3
+      - name: Upload assets
         run: |
-          aws s3 sync dist/ s3://${{ secrets.S3_BUCKET }}/ \
+          aws s3 sync dist/ "s3://${S3_BUCKET}/" \
             --delete \
-            --region ap-south-1 \
-            --exclude "index.html"
+            --exclude "index.html" \
+            --cache-control "public, max-age=31536000, immutable"
 
-      # 7. Upload index.html with no-cache policy
       - name: Upload index.html
         run: |
-          aws s3 cp dist/index.html \
-            s3://${{ secrets.S3_BUCKET }}/index.html \
+          aws s3 cp dist/index.html "s3://${S3_BUCKET}/index.html" \
             --content-type "text/html" \
-            --cache-control "no-cache, no-store, must-revalidate" \
-            --region ap-south-1
+            --cache-control "no-cache, no-store, must-revalidate"
 
-      # 8. Invalidate CloudFront cache
       - name: Invalidate CloudFront
         run: |
           aws cloudfront create-invalidation \
             --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
-            --paths "/*"
-
-      # 9. Deployment summary
-      - name: Deployment successful
-        run: |
-          echo "Dashboard deployed successfully!"
-          echo "URL: https://admin.evolvelifesciences.in"
+            --paths "/index.html"
