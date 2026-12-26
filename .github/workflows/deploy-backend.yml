@@ -52,11 +52,71 @@ jobs:
             --push \
             .
 
-      - name: Force ECS Redeployment
+      - name: Register task definition with new image
+        id: taskdef
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:backend-${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          TASK_DEF_ARN=$(aws ecs describe-services \
+            --cluster "$ECS_CLUSTER" \
+            --services "$ECS_SERVICE" \
+            --region "$AWS_REGION" \
+            --query 'services[0].taskDefinition' \
+            --output text)
+
+          if [ -z "$TASK_DEF_ARN" ] || [ "$TASK_DEF_ARN" = "None" ]; then
+            echo "Could not read the current task definition for $ECS_SERVICE"
+            exit 1
+          fi
+
+          aws ecs describe-task-definition \
+            --task-definition "$TASK_DEF_ARN" \
+            --region "$AWS_REGION" \
+            --query 'taskDefinition' \
+            > task-def.json
+
+          jq --arg IMAGE "$IMAGE" --arg REPO "$ECR_REPOSITORY" '
+            .containerDefinitions |= map(
+              if (.image | contains($REPO)) then .image = $IMAGE else . end
+            )
+            | del(
+                .taskDefinitionArn,
+                .revision,
+                .status,
+                .requiresAttributes,
+                .compatibilities,
+                .registeredAt,
+                .registeredBy,
+                .deregisteredAt,
+                .deregisteredBy
+              )
+          ' task-def.json > task-def-new.json
+
+          UPDATED=$(jq --arg IMAGE "$IMAGE" '[.containerDefinitions[] | select(.image == $IMAGE)] | length' task-def-new.json)
+          if [ "$UPDATED" -lt 1 ]; then
+            echo "No container image matched repository $ECR_REPOSITORY"
+            jq '.containerDefinitions[].image' task-def.json
+            exit 1
+          fi
+
+          NEW_TASK_DEF_ARN=$(aws ecs register-task-definition \
+            --cli-input-json file://task-def-new.json \
+            --region "$AWS_REGION" \
+            --query 'taskDefinition.taskDefinitionArn' \
+            --output text)
+
+          echo "Deploying $IMAGE"
+          echo "New task definition: $NEW_TASK_DEF_ARN"
+          echo "task_definition_arn=$NEW_TASK_DEF_ARN" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy new task definition
         run: |
           aws ecs update-service \
             --cluster "$ECS_CLUSTER" \
             --service "$ECS_SERVICE" \
+            --task-definition "${{ steps.taskdef.outputs.task_definition_arn }}" \
             --force-new-deployment \
             --region "$AWS_REGION"
 
