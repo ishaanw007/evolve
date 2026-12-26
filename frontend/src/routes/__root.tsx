@@ -122,7 +122,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             addressLocality: "Faridabad",
             postalCode: "121003",
           },
-          email: "hello@evolvelifesciences.in",
+          email: "info@evolvelifesciences.in",
           telephone: "+917303442030",
           taxID: "06AAPPW0546E1ZJ",
         }),
@@ -156,7 +156,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <CartProvider>
-          <div className="flex min-h-screen flex-col">
+          <div className="flex min-h-screen flex-col overflow-x-clip">
             <Header />
             <main className="flex-1">
               {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}

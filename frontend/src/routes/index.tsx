@@ -158,7 +158,7 @@ function Index() {
   return (
     <>
       {/* Hero */}
-      <section className="relative isolate bg-background">
+      <section className="relative isolate overflow-x-clip bg-background">
         {/* Gradient orbs — contained within bounds */}
         <div
           aria-hidden
@@ -331,13 +331,13 @@ function Index() {
         eyebrow="Shop by Category"
         title="Browse our catalogue"
       >
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {productCategories.map((c, i) => (
-            <Reveal key={c.name} delay={i * 30}>
+            <Reveal key={c.name} delay={i * 30} className="min-w-0">
               <Link
                 to="/products"
                 search={{ q: c.name }}
-                className="group flex items-center gap-4 rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-soft)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[var(--shadow-lift)]"
+                className="group flex h-full min-w-0 items-center gap-4 rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-soft)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[var(--shadow-lift)]"
               >
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent text-primary transition-colors group-hover:bg-[image:var(--gradient-brand)] group-hover:text-primary-foreground">
                   <c.icon className="h-4.5 w-4.5" />

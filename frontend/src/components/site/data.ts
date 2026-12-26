@@ -157,7 +157,7 @@ export const faqs = [
 
 export const contact = {
   phone: "+91 7303442030",
-  email: "hello@evolvelifesciences.in",
+  email: "info@evolvelifesciences.in",
   address: "Faridabad, Haryana 121003, India",
   gstin: "06AAPPW0546E1ZJ",
 };
