@@ -60,19 +60,29 @@ export async function resendEmail(id: string) {
     throw new AppError(404, "Bill not found")
   }
 
+  const billing = bill.billingDetails as { name?: string } | null
   const mail = await sendBillEmail({
     to: bill.email,
-    customerName: bill.user.name,
+    customerName: billing?.name || bill.user.name,
     billNumber: bill.billNumber,
     orderNumber: bill.order.orderNumber || bill.order.id.slice(0, 8),
     quoteNumber: bill.order.quotation?.quoteNumber ?? null,
     items: bill.order.items.map((i) => ({
       name: i.product.name,
       catalogNumber: i.product.catalogNumber,
+      hsnCode: i.hsnCode,
       quantity: i.quantity,
       unitPrice: Number(i.price),
+      gstRate: bill.gstRate,
     })),
+    taxableAmount: Number(bill.taxableAmount) || Number(bill.amount),
+    cgstAmount: Number(bill.cgstAmount),
+    sgstAmount: Number(bill.sgstAmount),
+    igstAmount: Number(bill.igstAmount),
+    gstRate: bill.gstRate,
     total: Number(bill.amount),
+    billingDetails: bill.billingDetails as Record<string, string> | null,
+    placeOfSupply: bill.placeOfSupply,
   })
 
   const updated = await prisma.bill.update({

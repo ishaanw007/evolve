@@ -2,6 +2,7 @@ import crypto from "crypto"
 import { prisma } from "../../config/db.js"
 import { AppError } from "../../middleware/index.js"
 import { sendBillEmail } from "../../lib/mailer.js"
+import { calculateGst } from "../../lib/gst.js"
 import type {
   CreateOrderFromQuotationInput,
   CreateOrderInput,
@@ -116,7 +117,7 @@ export async function create(userId: string, input: CreateOrderInput) {
  */
 export async function createFromQuotation(
   quotationId: string,
-  input: CreateOrderFromQuotationInput = {},
+  input: CreateOrderFromQuotationInput,
 ) {
   const quotation = await prisma.quotation.findUnique({
     where: { id: quotationId },
@@ -143,19 +144,32 @@ export async function createFromQuotation(
     throw new AppError(400, "Enter and save prices for all quotation items before creating an order")
   }
 
+  const hsnByItemId = new Map(input.items.map((item) => [item.quotationItemId, item.hsnCode]))
+  if (quotation.items.some((item) => !hsnByItemId.get(item.id))) {
+    throw new AppError(400, "Enter an HSN code for every item")
+  }
+
+  const dueDate = new Date(input.dueDate)
+  if (Number.isNaN(dueDate.getTime())) {
+    throw new AppError(400, "Enter a valid due date")
+  }
+
   const orderNumber = makeNumber("ORD")
   const billNumber = makeNumber("INV")
 
-  let total = 0
+  let taxableTotal = 0
   const orderItems = quotation.items.map((item) => {
     const unitPrice = Number(item.unitPrice)
-    total += unitPrice * item.quantity
+    taxableTotal += unitPrice * item.quantity
     return {
       productId: item.productId,
       quantity: item.quantity,
       price: unitPrice,
+      hsnCode: hsnByItemId.get(item.id)!,
     }
   })
+
+  const gst = calculateGst(taxableTotal, input.gstRate, input.placeOfSupply)
 
   const { order, bill } = await prisma.$transaction(async (tx) => {
     const order = await tx.order.create({
@@ -164,8 +178,8 @@ export async function createFromQuotation(
         userId: quotation.userId,
         quotationId: quotation.id,
         status: "confirmed",
-        total,
-        ...(input.shippingAddress ? { shippingAddress: input.shippingAddress } : {}),
+        total: gst.amountPayable,
+        shippingAddress: input.shippingDetails,
         items: { create: orderItems },
       },
       include: orderInclude,
@@ -176,11 +190,27 @@ export async function createFromQuotation(
         billNumber,
         orderId: order.id,
         userId: quotation.userId,
-        email: quotation.email,
-        amount: total,
+        email: input.billingDetails.email || quotation.email,
+        amount: gst.amountPayable,
+        gstRate: gst.gstRate,
+        taxableAmount: gst.taxableAmount,
+        cgstAmount: gst.cgstAmount,
+        sgstAmount: gst.sgstAmount,
+        igstAmount: gst.igstAmount,
+        placeOfSupply: input.placeOfSupply,
+        dueDate,
+        billingDetails: input.billingDetails,
+        shippingDetails: input.shippingDetails,
         sentAt: new Date(),
       },
     })
+
+    for (const item of quotation.items) {
+      await tx.product.update({
+        where: { id: item.productId },
+        data: { hsnCode: hsnByItemId.get(item.id)! },
+      })
+    }
 
     await tx.quotation.update({
       where: { id: quotation.id },
@@ -191,18 +221,27 @@ export async function createFromQuotation(
   })
 
   const mail = await sendBillEmail({
-    to: quotation.email,
-    customerName: quotation.user.name,
+    to: bill.email,
+    customerName: input.billingDetails.name || quotation.user.name,
     billNumber: bill.billNumber,
     orderNumber,
     quoteNumber: quotation.quoteNumber,
     items: quotation.items.map((i) => ({
       name: i.product.name,
       catalogNumber: i.product.catalogNumber,
+      hsnCode: hsnByItemId.get(i.id),
       quantity: i.quantity,
       unitPrice: Number(i.unitPrice ?? 0),
+      gstRate: gst.gstRate,
     })),
-    total,
+    taxableAmount: gst.taxableAmount,
+    cgstAmount: gst.cgstAmount,
+    sgstAmount: gst.sgstAmount,
+    igstAmount: gst.igstAmount,
+    gstRate: gst.gstRate,
+    total: gst.amountPayable,
+    billingDetails: input.billingDetails,
+    placeOfSupply: input.placeOfSupply,
   })
 
   return {

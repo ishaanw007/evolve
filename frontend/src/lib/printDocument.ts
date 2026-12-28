@@ -1,3 +1,5 @@
+import { openInvoice, type InvoiceParty } from "./invoiceTemplate";
+
 function escapeHtml(value: string) {
   return value
     .replace(/&/g, "&amp;")
@@ -153,70 +155,47 @@ export type PrintableOrderBill = {
     email: string;
     amount: string | number;
     createdAt: string;
+    gstRate?: number;
+    taxableAmount?: string | number;
+    cgstAmount?: string | number;
+    sgstAmount?: string | number;
+    igstAmount?: string | number;
+    placeOfSupply?: string | null;
+    dueDate?: string | null;
+    billingDetails?: InvoiceParty | null;
+    shippingDetails?: InvoiceParty | null;
   };
   items: {
     id: string;
     quantity: number;
     price: string | number;
-    product?: { name: string; catalogNumber?: string | null };
+    hsnCode?: string | null;
+    product?: { name: string; catalogNumber?: string | null; hsnCode?: string | null };
   }[];
 };
 
 export function downloadBillDocument(order: PrintableOrderBill, customerName?: string | null) {
-  const rows = order.items
-    .map((item) => {
-      const price = Number(item.price);
-      return `<tr>
-        <td>
-          <strong>${escapeHtml(item.product?.name ?? "Product")}</strong>
-          ${item.product?.catalogNumber ? `<div class="muted">Cat# ${escapeHtml(item.product.catalogNumber)}</div>` : ""}
-        </td>
-        <td class="num">${item.quantity}</td>
-        <td class="num">${escapeHtml(formatMoney(price))}</td>
-        <td class="num">${escapeHtml(formatMoney(price * item.quantity))}</td>
-      </tr>`;
-    })
-    .join("");
-
-  openPrintWindow(
-    `Bill ${order.bill.billNumber}`,
-    `
-      <div class="header">
-        <div>
-          <div class="brand">Evolve Life Sciences</div>
-          <div class="muted">Tax Invoice / Bill</div>
-        </div>
-        <div style="text-align:right">
-          <div style="font-weight:700;font-size:16px">${escapeHtml(order.bill.billNumber)}</div>
-          <div class="muted">Order: ${escapeHtml(order.orderNumber || order.id.slice(0, 8))}</div>
-          ${order.quotation?.quoteNumber ? `<div class="muted">Ref Quote: ${escapeHtml(order.quotation.quoteNumber)}</div>` : ""}
-          <div class="muted">Date: ${escapeHtml(formatDate(order.bill.createdAt))}</div>
-        </div>
-      </div>
-      <div class="meta">
-        <div>
-          <div class="muted">Billed To</div>
-          <strong>${escapeHtml(customerName || "Customer")}</strong><br/>
-          ${escapeHtml(order.bill.email)}
-        </div>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th class="num">Qty</th>
-            <th class="num">Unit Price</th>
-            <th class="num">Line Total</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-        <tfoot>
-          <tr class="total-row">
-            <td colspan="3" class="num">Total Amount</td>
-            <td class="num">${escapeHtml(formatMoney(order.bill.amount))}</td>
-          </tr>
-        </tfoot>
-      </table>
-    `,
-  );
+  const bill = order.bill;
+  openInvoice({
+    invoiceNumber: bill.billNumber,
+    invoiceDate: bill.createdAt,
+    dueDate: bill.dueDate,
+    placeOfSupply: bill.placeOfSupply,
+    customerName: customerName || "Customer",
+    customerEmail: bill.email,
+    billing: bill.billingDetails,
+    shipping: bill.shippingDetails,
+    gstRate: bill.gstRate ?? 0,
+    items: order.items.map((item) => ({
+      name: item.product?.name ?? "Product",
+      hsnCode: item.hsnCode || item.product?.hsnCode || null,
+      rate: Number(item.price),
+      quantity: item.quantity,
+    })),
+    taxableAmount: Number(bill.gstRate ? (bill.taxableAmount ?? bill.amount) : bill.amount),
+    cgstAmount: Number(bill.cgstAmount ?? 0),
+    sgstAmount: Number(bill.sgstAmount ?? 0),
+    igstAmount: Number(bill.igstAmount ?? 0),
+    total: Number(bill.amount),
+  });
 }

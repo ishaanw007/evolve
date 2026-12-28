@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Plus } from "lucide-react"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { FormDialog } from "@/components/ui/admin-helpers"
+import { InvoiceOrderForm, type InvoiceOrderPayload } from "@/components/orders/InvoiceOrderForm"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -113,14 +114,13 @@ export default function OrdersPage() {
     }
   }
 
-  async function onCreateManualOrder(e: FormEvent) {
-    e.preventDefault()
+  async function onCreateManualOrder(payload: InvoiceOrderPayload) {
     if (!selectedQuoteId) return
     setCreating(true)
     setError(null)
     setNotice(null)
     try {
-      const res = await createOrderFromQuotation(selectedQuoteId)
+      const res = await createOrderFromQuotation(selectedQuoteId, payload)
       setCreateOpen(false)
       setSelectedQuoteId("")
       await load()
@@ -270,7 +270,7 @@ export default function OrdersPage() {
       <FormDialog
         open={createOpen}
         title="Create Manual Order from Quotation"
-        description="Select a quoted quotation whose user accepted via email. All products & quoted prices will be added and a Bill will be automatically created & emailed."
+        description="Enter bill to, ship to, GST and HSN. The tax invoice is created and emailed after the order is saved."
         onClose={() => setCreateOpen(false)}
       >
         {quotedList.length === 0 ? (
@@ -286,7 +286,7 @@ export default function OrdersPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={onCreateManualOrder} className="space-y-4">
+          <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="select-quote">Quotation</Label>
               <select
@@ -306,38 +306,15 @@ export default function OrdersPage() {
             </div>
 
             {selectedQuote ? (
-              <div className="rounded-lg border border-border p-3 text-xs">
-                <p className="mb-1.5 font-semibold text-foreground">
-                  Products ({selectedQuote.items.length})
-                </p>
-                <ul className="space-y-1 text-muted-foreground">
-                  {selectedQuote.items.map((item) => (
-                    <li key={item.id} className="flex justify-between">
-                      <span>
-                        {item.product?.name ?? "Product"} × {item.quantity}
-                      </span>
-                      <span className="font-medium text-foreground">
-                        {formatMoney(Number(item.unitPrice ?? 0) * item.quantity)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-2 flex justify-between border-t border-border pt-2 text-sm font-semibold text-foreground">
-                  <span>Total</span>
-                  <span>{formatMoney(selectedQuote.total)}</span>
-                </div>
-              </div>
+              <InvoiceOrderForm
+                key={selectedQuote.id}
+                quote={selectedQuote}
+                submitting={creating}
+                onCancel={() => setCreateOpen(false)}
+                onSubmit={onCreateManualOrder}
+              />
             ) : null}
-
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={creating || !selectedQuoteId}>
-                {creating ? "Creating…" : "Create Order & Email Bill"}
-              </Button>
-            </div>
-          </form>
+          </div>
         )}
       </FormDialog>
     </div>

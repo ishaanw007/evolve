@@ -13,6 +13,7 @@ import categoriesRoutes from "./modules/categories/categories.routes.js"
 import usersRoutes from "./modules/users/users.routes.js"
 import quotationsRoutes from "./modules/quotations/quotations.routes.js"
 import billsRoutes from "./modules/bills/bills.routes.js"
+import enquiriesRoutes from "./modules/enquiries/enquiries.routes.js"
 import { ensureCollection } from "./modules/search/typesense.client.js"
 
 const app = express()
@@ -32,6 +33,7 @@ app.use(
     credentials: true,
   }),
 )
+app.set("trust proxy", 1)
 app.use(express.json())
 app.use(passport.initialize())
 
@@ -51,6 +53,7 @@ app.use("/categories", categoriesRoutes)
 app.use("/users", usersRoutes)
 app.use("/quotations", quotationsRoutes)
 app.use("/bills", billsRoutes)
+app.use("/enquiries", enquiriesRoutes)
 
 // Initialize Typesense collection (non-blocking)
 ensureCollection().catch((err) =>
