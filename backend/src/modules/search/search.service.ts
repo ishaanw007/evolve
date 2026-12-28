@@ -129,6 +129,8 @@ export async function searchProducts(params: SearchQuery) {
 
     return result
   } catch (error: unknown) {
+    console.warn("⚠️ Typesense search failed:", error instanceof Error ? error.message : error)
+
     if (isConnectionError(error)) {
       throw new SearchUnavailableError()
     }

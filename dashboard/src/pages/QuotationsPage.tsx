@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { Download, IndianRupee, ShoppingBag } from "lucide-react"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { FormDialog } from "@/components/ui/admin-helpers"
+import { InvoiceOrderForm, type InvoiceOrderPayload } from "@/components/orders/InvoiceOrderForm"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -49,14 +50,6 @@ export default function QuotationsPage() {
 
   // Convert-to-order modal state
   const [convertingQuote, setConvertingQuote] = useState<Quotation | null>(null)
-  const [address, setAddress] = useState({
-    name: "",
-    address: "",
-    city: "",
-    state: "",
-    pincode: "",
-    phone: "",
-  })
   const [creatingOrder, setCreatingOrder] = useState(false)
 
   async function load() {
@@ -148,30 +141,17 @@ export default function QuotationsPage() {
 
   function openConvertDialog(quote: Quotation) {
     setConvertingQuote(quote)
-    setAddress({
-      name: quote.user?.name ?? "",
-      address: "",
-      city: "",
-      state: "",
-      pincode: "",
-      phone: "",
-    })
     setError(null)
     setNotice(null)
   }
 
-  async function onCreateOrder(e: FormEvent) {
-    e.preventDefault()
+  async function onCreateOrder(payload: InvoiceOrderPayload) {
     if (!convertingQuote) return
     setCreatingOrder(true)
     setError(null)
     setNotice(null)
     try {
-      const hasAddress = Object.values(address).some((v) => v.trim().length > 0)
-      const res = await createOrderFromQuotation(
-        convertingQuote.id,
-        hasAddress ? { shippingAddress: address } : undefined,
-      )
+      const res = await createOrderFromQuotation(convertingQuote.id, payload)
       setConvertingQuote(null)
       await load()
       setNotice(
@@ -427,81 +407,12 @@ export default function QuotationsPage() {
         onClose={() => setConvertingQuote(null)}
       >
         {convertingQuote ? (
-          <form onSubmit={onCreateOrder} className="space-y-4">
-            <div className="rounded-lg border border-border p-3 text-sm">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Order Items
-              </p>
-              <ul className="space-y-1.5 text-xs">
-                {convertingQuote.items.map((item) => (
-                  <li key={item.id} className="flex justify-between gap-2">
-                    <span className="truncate">
-                      {item.product?.name ?? "Product"} × {item.quantity}
-                    </span>
-                    <span className="shrink-0 font-medium">
-                      {formatMoney(Number(item.unitPrice ?? 0) * item.quantity)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-2 flex justify-between border-t border-border pt-2 font-semibold">
-                <span>Total</span>
-                <span>{formatMoney(convertingQuote.total)}</span>
-              </div>
-            </div>
-
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="ship-name" className="text-xs">
-                  Shipping Name (optional)
-                </Label>
-                <Input
-                  id="ship-name"
-                  value={address.name}
-                  onChange={(e) => setAddress((a) => ({ ...a, name: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <Label htmlFor="ship-addr" className="text-xs">
-                  Address (optional)
-                </Label>
-                <Input
-                  id="ship-addr"
-                  value={address.address}
-                  onChange={(e) => setAddress((a) => ({ ...a, address: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ship-city" className="text-xs">
-                  City
-                </Label>
-                <Input
-                  id="ship-city"
-                  value={address.city}
-                  onChange={(e) => setAddress((a) => ({ ...a, city: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="ship-phone" className="text-xs">
-                  Phone
-                </Label>
-                <Input
-                  id="ship-phone"
-                  value={address.phone}
-                  onChange={(e) => setAddress((a) => ({ ...a, phone: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setConvertingQuote(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={creatingOrder}>
-                {creatingOrder ? "Creating Order & Bill…" : "Create Order & Email Bill"}
-              </Button>
-            </div>
-          </form>
+          <InvoiceOrderForm
+            quote={convertingQuote}
+            submitting={creatingOrder}
+            onCancel={() => setConvertingQuote(null)}
+            onSubmit={onCreateOrder}
+          />
         ) : null}
       </FormDialog>
     </div>

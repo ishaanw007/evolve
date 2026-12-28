@@ -11,6 +11,7 @@ import BrandsPage from "@/pages/BrandsPage"
 import QuotationsPage from "@/pages/QuotationsPage"
 import BillsPage from "@/pages/BillsPage"
 import UsersPage from "@/pages/UsersPage"
+import EnquiriesPage from "@/pages/EnquiriesPage"
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
             <Route path="quotations" element={<QuotationsPage />} />
             <Route path="bills" element={<BillsPage />} />
             <Route path="users" element={<UsersPage />} />
+            <Route path="enquiries" element={<EnquiriesPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

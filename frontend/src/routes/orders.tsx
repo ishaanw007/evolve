@@ -52,7 +52,8 @@ type OrderItem = {
   id: string;
   quantity: number;
   price: string | number;
-  product: ProductSummary;
+  hsnCode?: string | null;
+  product: ProductSummary & { hsnCode?: string | null };
 };
 
 type Order = {
@@ -62,13 +63,7 @@ type Order = {
   total: string | number;
   createdAt: string;
   quotation?: { id: string; quoteNumber: string; email?: string } | null;
-  bill?: {
-    id: string;
-    billNumber: string;
-    email: string;
-    amount: string | number;
-    createdAt: string;
-  } | null;
+  bill?: PrintableOrderBill["bill"] & { id: string } | null;
   items: OrderItem[];
 };
 

@@ -78,7 +78,7 @@ export function FormDialog({ open, title, description, onClose, children }: Form
         aria-label="Close dialog"
         onClick={onClose}
       />
-      <div className="relative z-10 w-full max-w-lg rounded-xl border border-border bg-background p-5 shadow-xl">
+      <div className="relative z-10 max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-background p-5 shadow-xl">
         <div className="mb-4 space-y-1">
           <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
           {description ? (

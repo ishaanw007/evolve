@@ -70,8 +70,10 @@ async function sendMail(to: string, subject: string, html: string, text: string)
 export type QuotationMailItem = {
   name: string
   catalogNumber?: string | null
+  hsnCode?: string | null
   quantity: number
   unitPrice: number
+  gstRate?: number
 }
 
 export async function sendQuotationEmail(params: {
@@ -152,42 +154,68 @@ export async function sendBillEmail(params: {
   orderNumber: string
   quoteNumber?: string | null
   items: QuotationMailItem[]
+  taxableAmount?: number
+  cgstAmount?: number
+  sgstAmount?: number
+  igstAmount?: number
+  gstRate?: number
   total: number
+  billingDetails?: Record<string, string> | null
+  placeOfSupply?: string | null
 }): Promise<MailResult> {
   const rowsHtml = params.items
     .map((item) => {
-      const lineTotal = item.unitPrice * item.quantity
+      const taxable = item.unitPrice * item.quantity
+      const rate = item.gstRate ?? params.gstRate ?? 0
+      const tax = Math.round((taxable * rate) / 100 * 100) / 100
       return `
         <tr>
           <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;">
             <strong>${escapeHtml(item.name)}</strong>
             ${item.catalogNumber ? `<div style="font-size:12px;color:#6b7280;">Cat# ${escapeHtml(item.catalogNumber)}</div>` : ""}
           </td>
+          <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:center;">${escapeHtml(item.hsnCode || "—")}</td>
           <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:center;">${item.quantity}</td>
           <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatInr(item.unitPrice)}</td>
-          <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatInr(lineTotal)}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatInr(taxable)}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatInr(tax)}${rate ? ` (${rate}%)` : ""}</td>
+          <td style="padding:8px 12px;border-bottom:1px solid #e5e7eb;text-align:right;">${formatInr(taxable + tax)}</td>
         </tr>`
     })
     .join("")
 
+  const billing = params.billingDetails
+  const taxRows = [
+    params.cgstAmount ? `<tr><td colspan="6" style="padding:8px 12px;text-align:right;">CGST ${(params.gstRate ?? 0) / 2}%</td><td style="padding:8px 12px;text-align:right;">${formatInr(params.cgstAmount)}</td></tr>` : "",
+    params.sgstAmount ? `<tr><td colspan="6" style="padding:8px 12px;text-align:right;">SGST ${(params.gstRate ?? 0) / 2}%</td><td style="padding:8px 12px;text-align:right;">${formatInr(params.sgstAmount)}</td></tr>` : "",
+    params.igstAmount ? `<tr><td colspan="6" style="padding:8px 12px;text-align:right;">IGST ${params.gstRate ?? 0}%</td><td style="padding:8px 12px;text-align:right;">${formatInr(params.igstAmount)}</td></tr>` : "",
+  ].join("")
+
   const html = `
-    <div style="font-family:system-ui,-apple-system,sans-serif;max-width:640px;margin:0 auto;color:#111827;">
-      <h2 style="margin-bottom:4px;">Evolve Life Sciences — Bill / Invoice ${escapeHtml(params.billNumber)}</h2>
+    <div style="font-family:system-ui,-apple-system,sans-serif;max-width:720px;margin:0 auto;color:#111827;">
+      <h2 style="margin-bottom:4px;">TAX INVOICE ${escapeHtml(params.billNumber)}</h2>
+      <p style="color:#4b5563;margin-top:0;">Evolve Life Sciences<br/>GSTIN: 06AAPPW0546E1ZJ<br/>823, sector 31, Faridabad, HARYANA, 121003</p>
       <p style="color:#4b5563;">Hello ${escapeHtml(params.customerName || "Customer")},</p>
-      <p style="color:#4b5563;">Your order <strong>${escapeHtml(params.orderNumber)}</strong>${params.quoteNumber ? ` (from quotation <strong>${escapeHtml(params.quoteNumber)}</strong>)` : ""} has been created. Here is your bill:</p>
-      <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:14px;">
+      <p style="color:#4b5563;">Your order <strong>${escapeHtml(params.orderNumber)}</strong>${params.quoteNumber ? ` (from quotation <strong>${escapeHtml(params.quoteNumber)}</strong>)` : ""} has been created.</p>
+      ${billing ? `<p style="color:#4b5563;"><strong>Bill to:</strong> ${escapeHtml(billing.name || "")}<br/>${escapeHtml(billing.address || "")}, ${escapeHtml(billing.city || "")}, ${escapeHtml(billing.state || "")} ${escapeHtml(billing.pincode || "")}<br/>${billing.gstin ? `GSTIN: ${escapeHtml(billing.gstin)}<br/>` : ""}Place of supply: ${escapeHtml(params.placeOfSupply || "")}</p>` : ""}
+      <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
         <thead>
           <tr style="background:#f3f4f6;">
-            <th style="padding:8px 12px;text-align:left;">Product</th>
+            <th style="padding:8px 12px;text-align:left;">Item</th>
+            <th style="padding:8px 12px;text-align:center;">HSN/SAC</th>
             <th style="padding:8px 12px;text-align:center;">Qty</th>
-            <th style="padding:8px 12px;text-align:right;">Unit Price</th>
-            <th style="padding:8px 12px;text-align:right;">Total</th>
+            <th style="padding:8px 12px;text-align:right;">Rate</th>
+            <th style="padding:8px 12px;text-align:right;">Taxable</th>
+            <th style="padding:8px 12px;text-align:right;">Tax</th>
+            <th style="padding:8px 12px;text-align:right;">Amount</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
         <tfoot>
+          <tr><td colspan="6" style="padding:8px 12px;text-align:right;">Taxable Amount</td><td style="padding:8px 12px;text-align:right;">${formatInr(params.taxableAmount ?? params.total)}</td></tr>
+          ${taxRows}
           <tr>
-            <td colspan="3" style="padding:10px 12px;text-align:right;font-weight:600;">Total Amount</td>
+            <td colspan="6" style="padding:10px 12px;text-align:right;font-weight:700;">Amount Payable</td>
             <td style="padding:10px 12px;text-align:right;font-weight:700;">${formatInr(params.total)}</td>
           </tr>
         </tfoot>
@@ -196,16 +224,21 @@ export async function sendBillEmail(params: {
     </div>`
 
   const textLines = [
-    `Evolve Life Sciences — Bill ${params.billNumber}`,
+    `Evolve Life Sciences — Tax Invoice ${params.billNumber}`,
+    `GSTIN: 06AAPPW0546E1ZJ`,
     `Order: ${params.orderNumber}${params.quoteNumber ? ` | Quote: ${params.quoteNumber}` : ""}`,
     `Hello ${params.customerName || "Customer"},`,
     "",
     ...params.items.map(
-      (i) => `- ${i.name} | Qty: ${i.quantity} × ${formatInr(i.unitPrice)} = ${formatInr(i.unitPrice * i.quantity)}`,
+      (i) => `- ${i.name} | HSN ${i.hsnCode || "—"} | Qty: ${i.quantity} × ${formatInr(i.unitPrice)}`,
     ),
     "",
-    `Total Amount: ${formatInr(params.total)}`,
-  ]
+    `Taxable Amount: ${formatInr(params.taxableAmount ?? params.total)}`,
+    params.cgstAmount ? `CGST: ${formatInr(params.cgstAmount)}` : "",
+    params.sgstAmount ? `SGST: ${formatInr(params.sgstAmount)}` : "",
+    params.igstAmount ? `IGST: ${formatInr(params.igstAmount)}` : "",
+    `Amount Payable: ${formatInr(params.total)}`,
+  ].filter(Boolean)
 
   return sendMail(
     params.to,

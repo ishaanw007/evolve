@@ -5,6 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
+const API_URL =
+  (import.meta.env as Record<string, string>)["VITE_API_URL"] ?? "http://localhost:3000";
+
 const fields = [
   { id: "name", label: "Name", type: "text", required: true, placeholder: "Dr. A. Sharma" },
   { id: "company", label: "Company / Institution", type: "text", required: true, placeholder: "IIT Bombay" },
@@ -19,17 +22,40 @@ export function QuoteForm() {
 
   return (
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        setPending(true);
         const form = e.currentTarget;
-        setTimeout(() => {
-          setPending(false);
+        const data = new FormData(form);
+        setPending(true);
+        try {
+          const res = await fetch(`${API_URL}/enquiries`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: String(data.get("name") ?? ""),
+              company: String(data.get("company") ?? ""),
+              email: String(data.get("email") ?? ""),
+              phone: String(data.get("phone") ?? ""),
+              product: String(data.get("product") ?? ""),
+              quantity: String(data.get("quantity") ?? ""),
+              message: String(data.get("message") ?? ""),
+            }),
+          });
+
+          const body = (await res.json().catch(() => ({}))) as { message?: string };
+          if (!res.ok) {
+            throw new Error(body.message || "Could not send your request. Please try again.");
+          }
+
           form.reset();
           toast.success("Quote request received", {
             description: "Our team will respond with pricing and lead time within one business day.",
           });
-        }, 700);
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Could not send your request. Please try again.");
+        } finally {
+          setPending(false);
+        }
       }}
       className="glass-card rounded-3xl p-6 sm:p-8"
     >

@@ -39,6 +39,7 @@ export type Product = {
   slug: string
   description: string | null
   casNumber: string | null
+  hsnCode?: string | null
   price: string | number
   stock: number
   unit: string
@@ -62,7 +63,18 @@ export type QuotationItem = {
   productId: string
   quantity: number
   unitPrice: string | number | null
-  product?: Product & { catalogNumber?: string | null }
+  product?: Product & { catalogNumber?: string | null; hsnCode?: string | null }
+}
+
+export type InvoiceAddress = {
+  name?: string
+  gstin?: string
+  address?: string
+  city?: string
+  state?: string
+  pincode?: string
+  phone?: string
+  email?: string
 }
 
 export type BillSummary = {
@@ -72,6 +84,15 @@ export type BillSummary = {
   userId: string
   email: string
   amount: string | number
+  gstRate?: number
+  taxableAmount?: string | number
+  cgstAmount?: string | number
+  sgstAmount?: string | number
+  igstAmount?: string | number
+  placeOfSupply?: string | null
+  dueDate?: string | null
+  billingDetails?: InvoiceAddress | null
+  shippingDetails?: InvoiceAddress | null
   sentAt: string | null
   createdAt: string
 }
@@ -97,7 +118,8 @@ export type OrderItem = {
   productId: string
   quantity: number
   price: string | number
-  product?: Product & { catalogNumber?: string | null }
+  hsnCode?: string | null
+  product?: Product & { catalogNumber?: string | null; hsnCode?: string | null }
 }
 
 export type Order = {
@@ -137,6 +159,18 @@ export type CategoryRow = {
   createdAt?: string
   updatedAt?: string
   _count?: { products: number }
+}
+
+export type ContactEnquiry = {
+  id: string
+  name: string
+  company: string
+  email: string
+  phone: string
+  product: string
+  quantity: string | null
+  message: string | null
+  createdAt: string
 }
 
 export type AdminUser = {
@@ -413,6 +447,21 @@ export async function listUsers(params?: {
   )
 }
 
+export async function listEnquiries(params?: {
+  page?: number
+  limit?: number
+  search?: string
+}) {
+  const qs = new URLSearchParams()
+  if (params?.page) qs.set("page", String(params.page))
+  if (params?.limit) qs.set("limit", String(params.limit))
+  if (params?.search) qs.set("search", params.search)
+  const q = qs.toString()
+  return request<{ enquiries: ContactEnquiry[]; pagination: Pagination }>(
+    `/enquiries${q ? `?${q}` : ""}`,
+  )
+}
+
 // —— Quotations ——
 export async function listQuotations(status?: QuotationStatus) {
   const qs = status ? `?status=${encodeURIComponent(status)}` : ""
@@ -441,7 +490,14 @@ export async function updateQuotationStatus(id: string, status: QuotationStatus)
 
 export async function createOrderFromQuotation(
   quotationId: string,
-  payload?: { shippingAddress?: Record<string, string> },
+  payload: {
+    gstRate: 5 | 18
+    placeOfSupply: string
+    dueDate: string
+    billingDetails: Record<string, string>
+    shippingDetails: Record<string, string>
+    items: { quotationItemId: string; hsnCode: string }[]
+  },
 ) {
   return request<{
     order: Order

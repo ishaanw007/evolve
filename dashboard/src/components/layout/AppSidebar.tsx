@@ -6,6 +6,7 @@ import {
   FileText,
   Receipt,
   Users,
+  Inbox,
   Tags,
   Award,
   type LucideIcon,
@@ -20,6 +21,7 @@ const navItems: { to: string; label: string; icon: LucideIcon; end?: boolean }[]
   { to: "/categories", label: "Categories", icon: Tags },
   { to: "/brands", label: "Brands", icon: Award },
   { to: "/quotations", label: "Quotations", icon: FileText },
+  { to: "/enquiries", label: "Enquiries", icon: Inbox },
   { to: "/bills", label: "Bills", icon: Receipt },
   { to: "/users", label: "Users", icon: Users },
 ]

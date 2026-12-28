@@ -89,6 +89,7 @@ model Product {
   description      String?
   catalogNumber    String?  @map("catalog_number")
   casNumber        String?  @map("cas_number")
+  hsnCode          String?  @map("hsn_code")
   /// Legacy free-text category; prefer `categoryId` / `category` relation.
   categoryName     String?  @map("category")
   packSize         String?  @map("pack_size")
@@ -214,6 +215,7 @@ model OrderItem {
   productId String   @map("product_id")
   quantity  Int
   price     Decimal  @db.Decimal(10, 2)
+  hsnCode   String?  @map("hsn_code")
   createdAt DateTime @default(now()) @map("created_at")
 
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -223,6 +225,22 @@ model OrderItem {
   @@map("order_items")
 }
 
+model ContactEnquiry {
+  id        String   @id @default(uuid())
+  name      String
+  company   String
+  email     String
+  phone     String
+  product   String
+  quantity  String?
+  message   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([email])
+  @@map("contact_enquiries")
+}
+
 model Bill {
   id         String    @id @default(uuid())
   billNumber String    @unique @map("bill_number")
@@ -230,6 +248,15 @@ model Bill {
   userId     String    @map("user_id")
   email      String
   amount     Decimal   @db.Decimal(12, 2)
+  gstRate    Int       @default(0) @map("gst_rate")
+  taxableAmount Decimal @default(0) @map("taxable_amount") @db.Decimal(12, 2)
+  cgstAmount Decimal @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount Decimal @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  igstAmount Decimal @default(0) @map("igst_amount") @db.Decimal(12, 2)
+  placeOfSupply String? @map("place_of_supply")
+  dueDate    DateTime? @map("due_date")
+  billingDetails Json? @map("billing_details")
+  shippingDetails Json? @map("shipping_details")
   sentAt     DateTime? @map("sent_at")
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt  DateTime  @updatedAt @map("updated_at")

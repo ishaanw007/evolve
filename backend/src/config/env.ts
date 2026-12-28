@@ -37,9 +37,12 @@ export const typesenseEnvSchema = z.object({
     .int("TYPESENSE_PORT must be an integer")
     .min(1, "TYPESENSE_PORT must be between 1 and 65535")
     .max(65535, "TYPESENSE_PORT must be between 1 and 65535"),
-  TYPESENSE_PROTOCOL: z.enum(["http", "https"], {
-    errorMap: () => ({ message: 'TYPESENSE_PROTOCOL must be "http" or "https"' }),
-  }),
+  TYPESENSE_PROTOCOL: z.preprocess(
+    (value) => (typeof value === "string" ? value.trim().replace(/^["']|["']$/g, "").toLowerCase() : value),
+    z.enum(["http", "https"], {
+      errorMap: () => ({ message: 'TYPESENSE_PROTOCOL must be "http" or "https"' }),
+    })
+  ),
   TYPESENSE_API_KEY: z.string().min(1, "TYPESENSE_API_KEY is required"),
 })
 
