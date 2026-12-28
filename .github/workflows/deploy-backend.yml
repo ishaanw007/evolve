@@ -77,9 +77,9 @@ jobs:
             --query 'taskDefinition' \
             > task-def.json
 
-          jq --arg IMAGE "$IMAGE" --arg REPO "$ECR_REPOSITORY" '
+          jq --arg IMAGE "$IMAGE" --arg PREFIX "${ECR_REPOSITORY}:backend" '
             .containerDefinitions |= map(
-              if (.image | contains($REPO)) then .image = $IMAGE else . end
+              if (.image | contains($PREFIX)) then .image = $IMAGE else . end
             )
             | del(
                 .taskDefinitionArn,
@@ -95,8 +95,8 @@ jobs:
           ' task-def.json > task-def-new.json
 
           UPDATED=$(jq --arg IMAGE "$IMAGE" '[.containerDefinitions[] | select(.image == $IMAGE)] | length' task-def-new.json)
-          if [ "$UPDATED" -lt 1 ]; then
-            echo "No container image matched repository $ECR_REPOSITORY"
+          if [ "$UPDATED" -ne 1 ]; then
+            echo "Expected exactly one container with image ${ECR_REPOSITORY}:backend*, found $UPDATED"
             jq '.containerDefinitions[].image' task-def.json
             exit 1
           fi
